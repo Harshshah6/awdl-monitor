@@ -20,7 +20,11 @@ else
 fi
 
 if [[ ! -x "$BIN_PATH" ]]; then
-    echo "Error: compiled binary not found at $BIN_PATH"
+    BIN_PATH="$(find "$ROOT_DIR/.build" -type f -name AWDLMonitor -perm -111 | grep -i release | head -n 1 || true)"
+fi
+
+if [[ -z "$BIN_PATH" || ! -x "$BIN_PATH" ]]; then
+    echo "Error: compiled binary not found"
     exit 1
 fi
 
@@ -186,13 +190,28 @@ PLIST
 echo "==> Ad-hoc signing app bundle..."
 xattr -cr "$BUNDLE_DIR"
 codesign --force --deep --sign - "$BUNDLE_DIR"
+codesign --verify --deep --strict "$BUNDLE_DIR"
 
 echo "==> Creating transfer-safe ZIP and DMG..."
 ZIP_PATH="$ROOT_DIR/dist/AWDL-Monitor-macOS.zip"
 DMG_PATH="$ROOT_DIR/dist/AWDL-Monitor.dmg"
 rm -f "$ZIP_PATH" "$DMG_PATH"
 ditto -c -k --sequesterRsrc --keepParent "$BUNDLE_DIR" "$ZIP_PATH"
-hdiutil create -volname "AWDL Monitor" -srcfolder "$BUNDLE_DIR" -ov -format UDZO "$DMG_PATH" >/dev/null
+
+# Retry hdiutil on headless CI runners where Spotlight/APFS can briefly hold locks
+for attempt in 1 2 3 4 5; do
+    if hdiutil create -volname "AWDL Monitor" -srcfolder "$BUNDLE_DIR" -ov -format UDZO "$DMG_PATH" >/dev/null; then
+        break
+    fi
+    echo "hdiutil attempt $attempt failed, retrying in 3s..."
+    rm -f "$DMG_PATH"
+    sleep 3
+done
+
+if [[ ! -f "$DMG_PATH" ]]; then
+    echo "Error: failed to create DMG at $DMG_PATH"
+    exit 1
+fi
 
 echo "==> Done:"
 echo "    App: $BUNDLE_DIR"
