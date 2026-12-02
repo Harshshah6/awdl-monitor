@@ -411,12 +411,16 @@ public final class AWDLMonitorCoordinator: ObservableObject {
     private func refreshInterfaceDetails() async {
         let counters = telemetryReader.readAllInterfaceCounters()
         wifiSnapshot = telemetryReader.readWiFiSnapshot(counters: counters, cachedProfilerInfo: cachedProfilerInfo)
-        async let awdlTask = telemetryReader.fetchAWDLSnapshot(interfaceName: "awdl0", counters: counters)
-        async let llwTask = telemetryReader.fetchAWDLSnapshot(interfaceName: "llw0", counters: counters)
-        async let daemonTask = telemetryReader.fetchDaemonHealth()
-        async let socketsTask = telemetryReader.fetchAWDLSockets()
+        let reader = telemetryReader
+        let awdlTask = Task.detached { await reader.fetchAWDLSnapshot(interfaceName: "awdl0", counters: counters) }
+        let llwTask = Task.detached { await reader.fetchAWDLSnapshot(interfaceName: "llw0", counters: counters) }
+        let daemonTask = Task.detached { await reader.fetchDaemonHealth() }
+        let socketsTask = Task.detached { await reader.fetchAWDLSockets() }
 
-        let (awdl, llw, daemonStatus, sockets) = await (awdlTask, llwTask, daemonTask, socketsTask)
+        let awdl = await awdlTask.value
+        let llw = await llwTask.value
+        let daemonStatus = await daemonTask.value
+        let sockets = await socketsTask.value
         var localMACs: Set<String> = []
         if awdl.macAddress != "--" { localMACs.insert(awdl.macAddress) }
         if llw.macAddress != "--" { localMACs.insert(llw.macAddress) }

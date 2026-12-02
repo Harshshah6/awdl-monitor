@@ -331,17 +331,22 @@ public final class InterfaceTelemetryReader {
     }
 
     public func fetchSystemProfilerInfo() async -> SystemProfilerWirelessInfo {
-        async let btRes = ShellRunner.run(
-            "/usr/sbin/system_profiler",
-            arguments: ["SPBluetoothDataType", "-json"],
-            timeout: 5.0
-        )
-        async let apRes = ShellRunner.run(
-            "/usr/sbin/system_profiler",
-            arguments: ["SPAirPortDataType", "-json"],
-            timeout: 18.0
-        )
-        let (btOut, apOut) = await (btRes, apRes)
+        let btTask = Task.detached {
+            await ShellRunner.run(
+                "/usr/sbin/system_profiler",
+                arguments: ["SPBluetoothDataType", "-json"],
+                timeout: 5.0
+            )
+        }
+        let apTask = Task.detached {
+            await ShellRunner.run(
+                "/usr/sbin/system_profiler",
+                arguments: ["SPAirPortDataType", "-json"],
+                timeout: 18.0
+            )
+        }
+        let btOut = await btTask.value
+        let apOut = await apTask.value
         var info = Self.parseSystemProfilerJSON(apOut.stdout)
         let btParsed = Self.parseSystemProfilerJSON(btOut.stdout)
         if btParsed.bluetooth != nil {

@@ -147,15 +147,15 @@ public final class HackintoshHardwareDetector {
         awdlSnapshot: AWDLInterfaceSnapshot,
         bluetoothSnapshot: BluetoothSnapshot
     ) async -> HackintoshHardwareReport {
-        async let kextsTask = fetchLoadedKexts()
-        async let smbiosTask = fetchSMBIOSAndOS()
-        async let airDropModeTask = fetchAirDropDiscoverableMode()
+        let kextsTask = Task.detached { await self.fetchLoadedKexts() }
+        let smbiosTask = Task.detached { await self.fetchSMBIOSAndOS() }
+        let airDropModeTask = Task.detached { await self.fetchAirDropDiscoverableMode() }
 
         let pciMatches = scanPCIWirelessDevices()
         let usbMatches = scanUSBWirelessDevices()
-        let kexts = await kextsTask
-        let (smbios, osVersion, osBuild, bootArgs) = await smbiosTask
-        let airDropMode = await airDropModeTask
+        let kexts = await kextsTask.value
+        let (smbios, osVersion, osBuild, bootArgs) = await smbiosTask.value
+        let airDropMode = await airDropModeTask.value
 
         var report = HackintoshHardwareReport()
         report.loadedKexts = kexts
