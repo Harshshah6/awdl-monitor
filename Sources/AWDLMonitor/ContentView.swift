@@ -33,115 +33,176 @@ struct ContentView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-                .frame(width: 218)
-                .background(VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow))
-
-            Divider()
-
-            Group {
-                switch selection {
-                case .overview:
-                    OverviewView(coordinator: coordinator) { target in
-                        selection = target
+        mainContainer
+            .background(shortcutOverlay)
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if let sample = coordinator.throughputHistory.last {
+                        HStack(spacing: 8) {
+                            Text("↑ \(MetricFormatter.rate(sample.txBytesPerSec))")
+                                .foregroundStyle(InstrumentTheme.txColor)
+                            Text("↓ \(MetricFormatter.rate(sample.rxBytesPerSec))")
+                                .foregroundStyle(InstrumentTheme.rxColor)
+                        }
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(InstrumentTheme.surfaceSubtle))
                     }
-                case .peers:
-                    PeersAndDevicesView(coordinator: coordinator)
-                case .hardware:
-                    HardwareMatrixView(coordinator: coordinator)
-                case .recovery:
-                    RecoveryFixesView(coordinator: coordinator)
-                case .logs:
-                    LiveLogsView(coordinator: coordinator)
+
+                    Button {
+                        Task { await coordinator.runDiagnosticProbe() }
+                    } label: {
+                        Label(coordinator.isProbeRunning ? "Probing…" : "Run Probe", systemImage: "stethoscope")
+                    }
+                    .disabled(coordinator.isProbeRunning)
+
+                    Menu {
+                        Button("Relaunch All AWDL Services (Admin)") {
+                            Task { await coordinator.runRecoveryAction(.relaunchAllAWDL) }
+                        }
+                        Button("Relaunch sharingd & rapportd") {
+                            Task { await coordinator.runRecoveryAction(.relaunchSharingRapport) }
+                        }
+                        Button("Set AirDrop → Everyone") {
+                            Task { await coordinator.runRecoveryAction(.setAirDropEveryone) }
+                        }
+                        Divider()
+                        Button("Bounce awdl0 & wifip2pd (Admin)") {
+                            Task { await coordinator.runRecoveryAction(.bounceAWDLInterface) }
+                        }
+                        Button("Restart Bluetooth Stack (Admin)") {
+                            Task { await coordinator.runRecoveryAction(.restartBluetoothd) }
+                        }
+                        Button("Flush mDNS Cache (Admin)") {
+                            Task { await coordinator.runRecoveryAction(.flushMDNS) }
+                        }
+                        Button("Cycle Wi-Fi Radio") {
+                            Task { await coordinator.runRecoveryAction(.cycleWiFi) }
+                        }
+                    } label: {
+                        Label(coordinator.isRunningRecovery ? "Relaunching…" : "Relaunch", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(coordinator.isRunningRecovery)
+
+                    Menu {
+                        Button(coordinator.isRemoteServerEnabled ? "Disable LAN Endpoint (:\(coordinator.remoteServerPort))" : "Enable LAN Telemetry Endpoint (:8789)") {
+                            coordinator.setRemoteServerEnabled(!coordinator.isRemoteServerEnabled)
+                        }
+                        if coordinator.remoteServerRunning, let firstURL = coordinator.remoteServerURLs.first {
+                            Button("Copy LAN URL (\(firstURL)/report)") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString("\(firstURL)/report", forType: .string)
+                            }
+                        }
+                        Divider()
+                        Button("Copy Diagnostic Markdown") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(coordinator.exportDiagnosticMarkdown(), forType: .string)
+                        }
+                        Button("Save Diagnostic Markdown…") {
+                            saveReport(content: coordinator.exportDiagnosticMarkdown(), defaultName: "awdl-diagnostic.md", type: .plainText)
+                        }
+                        Button("Save Diagnostic JSON…") {
+                            saveReport(content: coordinator.exportDiagnosticJSON(), defaultName: "awdl-diagnostic.json", type: .json)
+                        }
+                    } label: {
+                        Label("Export", systemImage: "square.and.arrow.up")
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(InstrumentTheme.surfacePrimary)
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if let sample = coordinator.throughputHistory.last {
-                    HStack(spacing: 8) {
-                        Text("↑ \(MetricFormatter.rate(sample.txBytesPerSec))")
-                            .foregroundStyle(InstrumentTheme.txColor)
-                        Text("↓ \(MetricFormatter.rate(sample.rxBytesPerSec))")
-                            .foregroundStyle(InstrumentTheme.rxColor)
-                    }
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .monospacedDigit()
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(InstrumentTheme.surfaceSubtle))
-                }
+            .onAppear {
+                coordinator.start()
+            }
+    }
 
-                Button {
-                    Task { await coordinator.runDiagnosticProbe() }
-                } label: {
-                    Label(coordinator.isProbeRunning ? "Probing…" : "Run Probe", systemImage: "stethoscope")
-                }
-                .disabled(coordinator.isProbeRunning)
-
-                Menu {
-                    Button("Relaunch All AWDL Services (Admin)") {
-                        Task { await coordinator.runRecoveryAction(.relaunchAllAWDL) }
-                    }
-                    Button("Relaunch sharingd & rapportd") {
-                        Task { await coordinator.runRecoveryAction(.relaunchSharingRapport) }
-                    }
-                    Button("Set AirDrop → Everyone") {
-                        Task { await coordinator.runRecoveryAction(.setAirDropEveryone) }
-                    }
-                    Divider()
-                    Button("Bounce awdl0 & wifip2pd (Admin)") {
-                        Task { await coordinator.runRecoveryAction(.bounceAWDLInterface) }
-                    }
-                    Button("Restart Bluetooth Stack (Admin)") {
-                        Task { await coordinator.runRecoveryAction(.restartBluetoothd) }
-                    }
-                    Button("Flush mDNS Cache (Admin)") {
-                        Task { await coordinator.runRecoveryAction(.flushMDNS) }
-                    }
-                    Button("Cycle Wi-Fi Radio") {
-                        Task { await coordinator.runRecoveryAction(.cycleWiFi) }
-                    }
-                } label: {
-                    Label(coordinator.isRunningRecovery ? "Relaunching…" : "Relaunch", systemImage: "arrow.triangle.2.circlepath")
-                }
-                .disabled(coordinator.isRunningRecovery)
-
-                Menu {
-                    Button(coordinator.isRemoteServerEnabled ? "Disable LAN Endpoint (:\(coordinator.remoteServerPort))" : "Enable LAN Telemetry Endpoint (:8789)") {
-                        coordinator.setRemoteServerEnabled(!coordinator.isRemoteServerEnabled)
-                    }
-                    if coordinator.remoteServerRunning, let firstURL = coordinator.remoteServerURLs.first {
-                        Button("Copy LAN URL (\(firstURL)/report)") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString("\(firstURL)/report", forType: .string)
+    @ViewBuilder
+    private var mainContainer: some View {
+        if #available(macOS 13.0, *) {
+            NavigationSplitView {
+                List(selection: $selection) {
+                    Section("Telemetry") {
+                        ForEach(NavigationSection.allCases) { section in
+                            Label {
+                                HStack {
+                                    Text(section.rawValue)
+                                    Spacer()
+                                    if section == .peers && !coordinator.discoveredPeers.isEmpty {
+                                        Text("\(coordinator.discoveredPeers.count)")
+                                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                    } else if section == .logs && !coordinator.logEntries.isEmpty {
+                                        Text("\(coordinator.logEntries.count)")
+                                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            } icon: {
+                                Image(systemName: section.icon)
+                            }
+                            .tag(section)
                         }
                     }
-                    Divider()
-                    Button("Copy Diagnostic Markdown") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(coordinator.exportDiagnosticMarkdown(), forType: .string)
-                    }
-                    Button("Save Diagnostic Markdown…") {
-                        saveReport(content: coordinator.exportDiagnosticMarkdown(), defaultName: "awdl-diagnostic.md", type: .plainText)
-                    }
-                    Button("Save Diagnostic JSON…") {
-                        saveReport(content: coordinator.exportDiagnosticJSON(), defaultName: "awdl-diagnostic.json", type: .json)
-                    }
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
                 }
+                .listStyle(.sidebar)
+                .safeAreaInset(edge: .bottom) {
+                    sidebarFooter
+                }
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 250)
+            } detail: {
+                detailContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow))
             }
-        }
-        .onAppear {
-            coordinator.start()
+        } else {
+            HStack(spacing: 0) {
+                legacySidebar
+                    .frame(width: 218)
+                    .background(VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow))
+
+                Divider()
+
+                detailContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(VisualEffectBackground(material: .underWindowBackground, blendingMode: .behindWindow))
+            }
         }
     }
 
-    private var sidebar: some View {
+    @ViewBuilder
+    private var detailContent: some View {
+        switch selection {
+        case .overview:
+            OverviewView(coordinator: coordinator) { target in
+                selection = target
+            }
+        case .peers:
+            PeersAndDevicesView(coordinator: coordinator)
+        case .hardware:
+            HardwareMatrixView(coordinator: coordinator)
+        case .recovery:
+            RecoveryFixesView(coordinator: coordinator)
+        case .logs:
+            LiveLogsView(coordinator: coordinator)
+        }
+    }
+
+    private var shortcutOverlay: some View {
+        HStack {
+            ForEach(Array(NavigationSection.allCases.enumerated()), id: \.element.id) { index, section in
+                Button("") {
+                    selection = section
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .allowsHitTesting(false)
+    }
+
+    private var legacySidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("TELEMETRY")
                 .font(.system(size: 10, weight: .semibold))

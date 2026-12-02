@@ -98,11 +98,11 @@ struct OverviewView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(InstrumentTheme.surfaceCard)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(.regularMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .strokeBorder(InstrumentTheme.hairline, lineWidth: 1)
         )
     }

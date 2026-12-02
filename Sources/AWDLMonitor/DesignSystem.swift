@@ -3,10 +3,10 @@ import AWDLMonitorCore
 import SwiftUI
 
 enum InstrumentTheme {
-    static let surfacePrimary = Color(nsColor: .windowBackgroundColor)
-    static let surfaceCard = Color(nsColor: .controlBackgroundColor)
-    static let surfaceSubtle = Color.primary.opacity(0.035)
-    static let hairline = Color.primary.opacity(0.09)
+    static let surfacePrimary = Color.clear
+    static let surfaceCard = Color(nsColor: .controlBackgroundColor).opacity(0.62)
+    static let surfaceSubtle = Color.primary.opacity(0.04)
+    static let hairline = Color.primary.opacity(0.10)
 
     static let ok = Color(red: 0.16, green: 0.78, blue: 0.42)
     static let warn = Color(red: 0.95, green: 0.65, blue: 0.15)
@@ -84,11 +84,11 @@ struct InstrumentPanel<Content: View, HeaderTrailing: View>: View {
         }
         .padding(14)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(InstrumentTheme.surfaceCard)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.regularMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(InstrumentTheme.hairline, lineWidth: 1)
         )
     }
