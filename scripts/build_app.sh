@@ -10,17 +10,19 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 cd "$ROOT_DIR"
 
-echo "==> Building AWDLMonitor (Universal x86_64 + arm64 release)..."
 if [[ "${1:-}" == "--native-only" ]]; then
+    echo "==> Building AWDLMonitor (native arch release)..."
     swift build -c release
     BIN_PATH="$(swift build -c release --show-bin-path)/AWDLMonitor"
 else
-    swift build -c release --arch x86_64 --arch arm64
-    BIN_PATH="$(swift build -c release --arch x86_64 --arch arm64 --show-bin-path)/AWDLMonitor"
-fi
-
-if [[ ! -x "$BIN_PATH" ]]; then
-    BIN_PATH="$(find "$ROOT_DIR/.build" -type f -name AWDLMonitor -perm -111 | grep -i release | head -n 1 || true)"
+    echo "==> Building AWDLMonitor (Universal x86_64 + arm64 via SwiftPM + lipo)..."
+    swift build -c release --arch x86_64
+    swift build -c release --arch arm64
+    X64_BIN="$(swift build -c release --arch x86_64 --show-bin-path)/AWDLMonitor"
+    ARM64_BIN="$(swift build -c release --arch arm64 --show-bin-path)/AWDLMonitor"
+    mkdir -p "$ROOT_DIR/.build/universal-release"
+    BIN_PATH="$ROOT_DIR/.build/universal-release/AWDLMonitor"
+    lipo -create "$X64_BIN" "$ARM64_BIN" -output "$BIN_PATH"
 fi
 
 if [[ -z "$BIN_PATH" || ! -x "$BIN_PATH" ]]; then

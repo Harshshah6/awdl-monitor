@@ -20,9 +20,6 @@ let package = Package(
         .target(
             name: "AWDLMonitorCore",
             dependencies: [],
-            swiftSettings: [
-                .swiftLanguageMode(.v5)
-            ],
             linkerSettings: [
                 .linkedFramework("CoreWLAN"),
                 .linkedFramework("IOKit"),
@@ -33,17 +30,12 @@ let package = Package(
         ),
         .executableTarget(
             name: "AWDLMonitor",
-            dependencies: ["AWDLMonitorCore"],
-            swiftSettings: [
-                .swiftLanguageMode(.v5)
-            ]
+            dependencies: ["AWDLMonitorCore"]
         ),
         .testTarget(
             name: "AWDLMonitorCoreTests",
-            dependencies: ["AWDLMonitorCore"],
-            swiftSettings: [
-                .swiftLanguageMode(.v5)
-            ]
+            dependencies: ["AWDLMonitorCore"]
         )
-    ]
+    ],
+    swiftLanguageModes: [.v5]
 )
